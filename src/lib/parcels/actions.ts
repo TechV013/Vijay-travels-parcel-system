@@ -273,3 +273,36 @@ export async function restoreParcelAction(
   redirect(`/parcels/${parcelId}?restored=1`);
 }
 
+
+
+export async function deleteParcelAction(
+  _previousState: ParcelActionState,
+  formData: FormData,
+): Promise<ParcelActionState> {
+  const profile = await requireAdmin();
+  const rawId = formData.get("id");
+  const parcelId = typeof rawId === "string" ? parseParcelId(rawId) : null;
+
+  if (!parcelId) {
+    return { error: "This parcel could not be found." };
+  }
+
+  try {
+    await withActor(profile.id, (run) =>
+      run(
+        `DELETE FROM public.parcels WHERE id = $1`,
+        [parcelId],
+      ),
+    );
+  } catch (error) {
+    console.error(
+      `Unable to delete parcel ${parcelId}.`,
+      errorMessage(error),
+    );
+    return { error: "The parcel could not be deleted. Please try again." };
+  }
+
+  revalidatePath("/parcels");
+  revalidatePath("/dashboard");
+  redirect("/parcels?deleted=1");
+}

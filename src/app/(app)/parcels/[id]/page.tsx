@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { ArchiveControls } from "@/components/archive-controls";
+import { ParcelDeleteControl } from "@/components/parcel-delete-control";
 import { PageHeader } from "@/components/page-header";
 import {
   ArchivedBadge,
@@ -21,7 +22,7 @@ import {
 } from "@/components/status-badges";
 import { requireProfile } from "@/lib/auth/dal";
 import { formatIndiaDateOnly, formatIndiaDateTime, formatInr } from "@/lib/format";
-import { archiveParcelAction, restoreParcelAction } from "@/lib/parcels/actions";
+import { archiveParcelAction, deleteParcelAction, restoreParcelAction } from "@/lib/parcels/actions";
 import { parseParcelId, paymentModeLabels } from "@/lib/parcels/schema";
 import { query } from "@/lib/pg";
 import type {
@@ -334,6 +335,7 @@ export default async function ParcelPage({
                 archiveAction={archiveParcelAction}
                 restoreAction={restoreParcelAction}
               />
+              <ParcelDeleteControl id={parcel.id} action={deleteParcelAction} />
             </>
           ) : null}
 
