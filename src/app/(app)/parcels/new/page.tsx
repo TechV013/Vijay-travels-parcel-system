@@ -1,6 +1,6 @@
 import { ParcelForm } from "@/components/parcel-form";
 import { PageHeader } from "@/components/page-header";
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireProfile } from "@/lib/auth/dal";
 import { todayInIndia } from "@/lib/format";
 import { PARCEL_ORIGIN } from "@/lib/parcels/schema";
 
@@ -9,9 +9,9 @@ export const metadata = {
 };
 
 export default async function NewParcelPage() {
-  // The form's Server Action re-checks the owner role; this guard also keeps the
+  // The form's Server Action re-checks the profile; this guard also keeps the
   // page itself behind authentication.
-  await requireAdmin();
+  await requireProfile();
 
   return (
     <>

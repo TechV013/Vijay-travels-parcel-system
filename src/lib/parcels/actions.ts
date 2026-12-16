@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "@/lib/auth/dal";
+import { requireAdmin, requireProfile } from "@/lib/auth/dal";
 import { fieldErrorsFrom } from "@/lib/form";
 import {
   isKnownDestination,
@@ -38,7 +38,7 @@ export async function createParcelAction(
   _previousState: ParcelFormState,
   formData: FormData,
 ): Promise<ParcelFormState> {
-  const profile = await requireAdmin();
+  const profile = await requireProfile();
 
   const parsed = parcelFormSchema.safeParse(readParcelForm(formData));
 
