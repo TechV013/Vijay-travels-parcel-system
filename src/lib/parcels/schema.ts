@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { moneyInput, optionalNotes, requiredText, trimText } from "@/lib/form";
 import { parsePositiveId } from "@/lib/id";
-import type { PaymentStatus } from "@/lib/db/types";
+import type { PaymentMode, PaymentStatus } from "@/lib/db/types";
 
 export const PAYMENT_STATUSES = [
   "paid",
@@ -12,6 +12,16 @@ export const PAYMENT_STATUSES = [
 export const paymentStatusLabels: Record<PaymentStatus, string> = {
   paid: "Paid",
   pending: "Pending",
+};
+
+export const PAYMENT_MODES = [
+  "cash",
+  "upi",
+] as const satisfies readonly PaymentMode[];
+
+export const paymentModeLabels: Record<PaymentMode, string> = {
+  cash: "Cash",
+  upi: "UPI",
 };
 
 /** Fixed Agra routes. Dropdown shows the full label; the stored destination is the city. */
@@ -76,6 +86,9 @@ export const parcelFormSchema = z.object({
   collection_amount: moneyInput("the collection amount"),
   payment_status: z.enum(PAYMENT_STATUSES, {
     error: "Choose a payment status.",
+  }),
+  payment_mode: z.enum(PAYMENT_MODES, {
+    error: "Choose a payment mode (Cash or UPI).",
   }),
   notes,
 });

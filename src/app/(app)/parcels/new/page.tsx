@@ -32,6 +32,7 @@ export default async function NewParcelPage() {
           goods_description: "",
           collection_amount: "",
           payment_status: "pending",
+          payment_mode: "",
           notes: "",
         }}
       />

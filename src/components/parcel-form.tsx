@@ -46,6 +46,7 @@ export type ParcelFormDefaults = {
   goods_description: string;
   collection_amount: string;
   payment_status: PaymentStatus;
+  payment_mode: "" | "cash" | "upi";
   notes: string;
 };
 
@@ -280,7 +281,7 @@ export function ParcelForm({
       <FormSection
         icon={IndianRupee}
         title="Parcel details"
-        description="Record the collection amount and payment status."
+        description="Record the collection amount, payment status, and payment mode."
       >
         <div className="grid gap-5 md:grid-cols-2">
           <Field
@@ -363,25 +364,30 @@ export function ParcelForm({
         </div>
       </FormSection>
 
-      <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-end">
-        <Link
-          href={cancelHref}
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2"
-        >
-          Cancel
-        </Link>
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          {pending ? (
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          ) : (
-            <Save aria-hidden className="size-4" />
-          )}
-          {submitLabel}
-        </button>
+      <div className="sticky bottom-0 z-10 -mx-1 mt-2 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:mx-0 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-5">
+        <p className="mb-3 text-xs text-slate-500 sm:mb-0">
+          <span className="font-medium text-slate-700">Ready to save?</span> Review the details, then submit.
+        </p>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+          <Link
+            href={cancelHref}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2"
+          >
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={pending}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-navy-950 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {pending ? (
+              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <Save aria-hidden className="size-4" />
+            )}
+            {submitLabel}
+          </button>
+        </div>
       </div>
     </form>
   );

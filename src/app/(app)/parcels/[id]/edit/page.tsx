@@ -85,6 +85,7 @@ export default async function EditParcelPage({
           goods_description: parcel.goods_description,
           collection_amount: parcel.collection_amount.toFixed(2),
           payment_status: parcel.payment_status,
+          payment_mode: parcel.payment_mode ?? "",
           notes: parcel.notes ?? "",
         }}
       />

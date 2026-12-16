@@ -22,7 +22,7 @@ import {
 import { requireProfile } from "@/lib/auth/dal";
 import { formatIndiaDateOnly, formatIndiaDateTime, formatInr } from "@/lib/format";
 import { archiveParcelAction, restoreParcelAction } from "@/lib/parcels/actions";
-import { parseParcelId } from "@/lib/parcels/schema";
+import { parseParcelId, paymentModeLabels } from "@/lib/parcels/schema";
 import { query } from "@/lib/pg";
 import type {
   ActivityLogRow,
@@ -306,6 +306,18 @@ export default async function ParcelPage({
                 label="Collection"
                 value={formatInr(parcel.collection_amount)}
               />
+              <SummaryRow label="Payment status">
+                <PaymentStatusBadge status={parcel.payment_status} />
+              </SummaryRow>
+              <SummaryRow label="Payment mode">
+                {parcel.payment_mode ? (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800">
+                    {paymentModeLabels[parcel.payment_mode]}
+                  </span>
+                ) : (
+                  <span className="text-sm text-slate-500">Not set</span>
+                )}
+              </SummaryRow>
             </dl>
 
             <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500 ring-1 ring-slate-200/70">
@@ -363,11 +375,11 @@ function DetailRow({
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, children }: { label: string; value?: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-slate-600">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{value}</dd>
+      <dd className="text-right font-medium text-slate-900">{children ?? value}</dd>
     </div>
   );
 }

@@ -43,6 +43,7 @@ export default async function DashboardPage({
   let parcelAgg: { total_parcels: number; total_collection: number }[];
   let expenseAgg: { total_expenses: number }[];
   let routeRows: { destination: string; parcel_count: number; collection_amount: number }[];
+  let modeRows: { payment_mode: string | null; parcel_count: number; collection_amount: number }[];
 
   try {
     const parcelWhere = activeDate
@@ -51,7 +52,7 @@ export default async function DashboardPage({
     const expenseWhere = activeDate ? "WHERE expense_date = $1" : "";
     const params = activeDate ? [activeDate] : [];
 
-    [parcelAgg, expenseAgg, routeRows] = await Promise.all([
+    [parcelAgg, expenseAgg, routeRows, modeRows] = await Promise.all([
       query<{ total_parcels: number; total_collection: number }>(
         "SELECT COUNT(*)::int AS total_parcels, COALESCE(SUM(collection_amount),0)::float AS total_collection FROM public.parcels " +
           parcelWhere,
@@ -67,6 +68,12 @@ export default async function DashboardPage({
           " GROUP BY destination ORDER BY collection_amount DESC",
         params,
       ),
+      query<{ payment_mode: string | null; parcel_count: number; collection_amount: number }>(
+        "SELECT payment_mode, COUNT(*)::int AS parcel_count, COALESCE(SUM(collection_amount),0)::float AS collection_amount FROM public.parcels " +
+          parcelWhere +
+          " GROUP BY payment_mode ORDER BY collection_amount DESC",
+        params,
+      ),
     ]);
   } catch (error) {
     console.error("Unable to load dashboard aggregates.", error instanceof Error ? error.message : error);
@@ -77,6 +84,15 @@ export default async function DashboardPage({
   const totalCollection = parcelAgg[0]?.total_collection ?? 0;
   const totalExpenses = expenseAgg[0]?.total_expenses ?? 0;
   const netProfit = totalCollection - totalExpenses;
+  const cashRow = modeRows.find((r) => r.payment_mode === "cash");
+  const upiRow = modeRows.find((r) => r.payment_mode === "upi");
+  const unsetRow = modeRows.filter((r) => r.payment_mode !== "cash" && r.payment_mode !== "upi");
+  const cashCollection = cashRow?.collection_amount ?? 0;
+  const upiCollection = upiRow?.collection_amount ?? 0;
+  const cashCount = cashRow?.parcel_count ?? 0;
+  const upiCount = upiRow?.parcel_count ?? 0;
+  const unsetCollection = unsetRow.reduce((s, r) => s + r.collection_amount, 0);
+  const unsetCount = unsetRow.reduce((s, r) => s + r.parcel_count, 0);
 
   const routeMap = new Map(routeRows.map((r) => [r.destination, r]));
   const fixedRoutes = PARCEL_DESTINATIONS.map((dest) => ({
@@ -208,6 +224,59 @@ export default async function DashboardPage({
             );
           })}
         </div>
+      </section>
+
+      {/* Cash / UPI collection */}
+      <section className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <ReceiptIndianRupee className="size-5" aria-hidden />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">Money collection</p>
+                <h2 className="text-base font-semibold text-slate-900">Cash collection</h2>
+                <p className="mt-0.5 text-sm text-slate-500">Click to see Cash and UPI (online) totals separately for {period === "all" ? "all time" : "the selected day"}.</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="text-sm font-semibold text-slate-900">{formatInr(totalCollection)}</p>
+                <p className="text-xs text-slate-500">Total collection</p>
+              </div>
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 group-open:bg-slate-100">
+                <span className="group-open:hidden">Show breakup</span>
+                <span className="hidden group-open:inline">Hide breakup</span>
+              </span>
+            </div>
+          </summary>
+          <div className="border-t border-slate-200 px-5 py-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-emerald-900">Cash</p>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">{cashCount} parcel{cashCount === 1 ? "" : "s"}</span>
+                </div>
+                <p className="mt-2 text-2xl font-bold text-emerald-900">{formatInr(cashCollection)}</p>
+                <p className="mt-1 text-xs text-emerald-700">Cash transactions</p>
+              </div>
+              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-blue-900">UPI / Online</p>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200">{upiCount} parcel{upiCount === 1 ? "" : "s"}</span>
+                </div>
+                <p className="mt-2 text-2xl font-bold text-blue-900">{formatInr(upiCollection)}</p>
+                <p className="mt-1 text-xs text-blue-700">Online transactions</p>
+              </div>
+            </div>
+            {unsetCount > 0 ? (
+              <p className="mt-3 text-xs text-slate-500">
+                Not set for {unsetCount} parcel{unsetCount === 1 ? "" : "s"} ({formatInr(unsetCollection)}). Edit those parcels to choose Cash or UPI.
+              </p>
+            ) : null}
+          </div>
+        </details>
       </section>
 
       {/* Quick actions + access */}

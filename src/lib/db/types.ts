@@ -9,6 +9,8 @@ export type UserRole = "admin" | "operator";
 
 export type PaymentStatus = "paid" | "pending";
 
+export type PaymentMode = "cash" | "upi";
+
 export type ExpenseCategory =
   | "fuel"
   | "driver_advance"
@@ -39,6 +41,7 @@ export type ParcelRow = {
   goods_description: string;
   collection_amount: number;
   payment_status: PaymentStatus;
+  payment_mode: PaymentMode | null;
   notes: string | null;
   archived_at: string | null;
   archived_by: string | null;

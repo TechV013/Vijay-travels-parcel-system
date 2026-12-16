@@ -87,6 +87,7 @@ async function migrate() {
         goods_description TEXT NOT NULL,
         collection_amount NUMERIC(12, 2) NOT NULL,
         payment_status TEXT NOT NULL DEFAULT 'pending',
+        payment_mode TEXT,
         notes TEXT,
         archived_at TIMESTAMPTZ,
         archived_by UUID REFERENCES profiles(id) ON DELETE SET NULL,

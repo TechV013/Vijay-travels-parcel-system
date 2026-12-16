@@ -64,10 +64,10 @@ export async function createParcelAction(
         `INSERT INTO public.parcels (
            booking_date, bill_number, sender_phone,
            origin, destination, goods_description,
-           collection_amount, payment_status, notes,
+           collection_amount, payment_status, payment_mode, notes,
            created_by, updated_by
          ) VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11
          )
          RETURNING id`,
         [
@@ -163,9 +163,11 @@ export async function updateParcelAction(
              goods_description = $6,
              collection_amount = $7,
              payment_status = $8,
-             notes = $9,
-             updated_by = $10
-         WHERE id = $11`,
+             payment_mode = $9,
+             notes = $10,
+             updated_by = $11,
+             updated_at = NOW()
+         WHERE id = $12`,
         [
           data.booking_date,
           data.bill_number,
