@@ -18,6 +18,7 @@ import {
   hasExpenseFilters,
   type ExpenseRegisterFilters,
 } from "@/lib/expenses/register";
+import { splitExpenseDescription } from "@/lib/expenses/schema";
 import { formatIndiaShortDateOnly, formatInr } from "@/lib/format";
 import type { ExpenseRow } from "@/lib/db/types";
 
@@ -165,6 +166,11 @@ export function ExpenseRegister({
 }
 
 function ExpenseRegisterRow({ expense }: { expense: ExpenseRow }) {
+  const { customName, description } = splitExpenseDescription(
+    expense.category,
+    expense.description,
+  );
+
   return (
     <Link
       href={`/expenses/${expense.id}`}
@@ -178,12 +184,15 @@ function ExpenseRegisterRow({ expense }: { expense: ExpenseRow }) {
           <ExpenseCategoryBadge category={expense.category} />
           {expense.archived_at ? <ArchivedBadge /> : null}
         </div>
+        {customName ? (
+          <p className="mt-1.5 text-xs font-medium text-slate-700">
+            {customName}
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-3 min-w-0 lg:mt-0">
-        <p className="line-clamp-2 text-sm text-slate-800">
-          {expense.description}
-        </p>
+        <p className="line-clamp-2 text-sm text-slate-800">{description}</p>
         {expense.notes ? (
           <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
             {expense.notes}

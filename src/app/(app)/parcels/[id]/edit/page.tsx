@@ -4,7 +4,7 @@ import { Archive } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { ParcelForm } from "@/components/parcel-form";
-import { requireProfile } from "@/lib/auth/dal";
+import { requireAdmin } from "@/lib/auth/dal";
 import { parseParcelId } from "@/lib/parcels/schema";
 import { query } from "@/lib/pg";
 import type { ParcelRow } from "@/lib/db/types";
@@ -18,7 +18,7 @@ export default async function EditParcelPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireProfile();
+  await requireAdmin();
 
   const { id } = await params;
   const parcelId = parseParcelId(id);
@@ -75,17 +75,15 @@ export default async function EditParcelPage({
       <ParcelForm
         mode="edit"
         parcelId={parcel.id}
+        legacyDestination={parcel.destination}
         defaults={{
           booking_date: parcel.booking_date,
-          sender_name: parcel.sender_name,
+          bill_number: parcel.bill_number,
           sender_phone: parcel.sender_phone,
-          receiver_name: parcel.receiver_name,
-          receiver_phone: parcel.receiver_phone,
-          origin: parcel.origin,
+          origin: parcel.origin || "Agra",
           destination: parcel.destination,
           goods_description: parcel.goods_description,
           collection_amount: parcel.collection_amount.toFixed(2),
-          driver_payable: parcel.driver_payable.toFixed(2),
           payment_status: parcel.payment_status,
           notes: parcel.notes ?? "",
         }}

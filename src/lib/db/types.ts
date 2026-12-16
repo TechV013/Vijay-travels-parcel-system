@@ -32,15 +32,12 @@ export type ParcelRow = {
   id: number;
   parcel_number: string;
   booking_date: string;
-  sender_name: string;
+  bill_number: string;
   sender_phone: string;
-  receiver_name: string;
-  receiver_phone: string;
   origin: string;
   destination: string;
   goods_description: string;
   collection_amount: number;
-  driver_payable: number;
   payment_status: PaymentStatus;
   notes: string | null;
   archived_at: string | null;

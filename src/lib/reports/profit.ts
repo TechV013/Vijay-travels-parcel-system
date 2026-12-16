@@ -3,13 +3,11 @@ import type { ParcelRow } from "@/lib/db/types";
 
 /**
  * Revenue collected (parcels)
- * Driver payables (parcels)
  * Expenses (expenses register)
- * Net profit = totalCollection - totalDriverPayable - totalExpenses
+ * Net profit = totalCollection - totalExpenses
  */
 export interface ProfitSummary {
   totalCollection: number;
-  totalDriverPayable: number;
   totalExpenses: number;
   netProfit: number;
 }
@@ -29,13 +27,11 @@ export function computeProfitSummary(
   expensesRows: ExpenseRow[],
 ): ProfitSummary {
   const totalCollection = safeSum(parcels.map((p) => p.collection_amount));
-  const totalDriverPayable = safeSum(parcels.map((p) => p.driver_payable));
   const totalExpenses = safeSum(expensesRows.map((e) => e.amount));
 
   return {
     totalCollection,
-    totalDriverPayable,
     totalExpenses,
-    netProfit: totalCollection - totalDriverPayable - totalExpenses,
+    netProfit: totalCollection - totalExpenses,
   };
 }

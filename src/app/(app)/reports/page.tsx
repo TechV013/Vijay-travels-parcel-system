@@ -23,7 +23,7 @@ import {
 import { computeProfitSummary } from "@/lib/reports/profit";
 import { buildExpenseRegisterHref } from "@/lib/expenses/register";
 import { expenseSearchTerm } from "@/lib/expenses/register";
-import { EXPENSE_CATEGORIES } from "@/lib/expenses/schema";
+import { EXPENSE_CATEGORIES, expenseCategoryLabels } from "@/lib/expenses/schema";
 import { ExpenseRegister } from "@/components/expense-register";
 import { query } from "@/lib/pg";
 import type { ParcelRow, ExpenseRow, ActivityLogRow } from "@/lib/db/types";
@@ -63,8 +63,7 @@ export default async function ReportsPage({
         conditions.push(
           `(${[
             "parcel_number",
-            "sender_name",
-            "receiver_name",
+            "bill_number",
             "origin",
             "destination",
             "goods_description",
@@ -284,17 +283,7 @@ export default async function ReportsPage({
               <option value="all">All categories</option>
               {EXPENSE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat === "fuel"
-                    ? "Fuel"
-                    : cat === "driver_advance"
-                      ? "Driver advance"
-                      : cat === "maintenance"
-                        ? "Maintenance"
-                        : cat === "toll_parking"
-                          ? "Toll & parking"
-                          : cat === "loading_unloading"
-                            ? "Loading & unloading"
-                            : "Office"}
+                  {expenseCategoryLabels[cat]}
                 </option>
               ))}
             </select>
@@ -352,7 +341,6 @@ export default async function ReportsPage({
       {/* ── Summary cards ── */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         <Card totalCollection={profit.totalCollection} title="Total Collection" inr={formatInr(profit.totalCollection)} />
-        <Card totalDriverPayable={profit.totalDriverPayable} title="Driver Payable" inr={formatInr(profit.totalDriverPayable)} />
         <Card totalExpenses={profit.totalExpenses} title="Total Expenses" inr={formatInr(profit.totalExpenses)} />
         <Card netProfit={profit.netProfit} title="Net Profit" inr={formatInr(profit.netProfit)} />
       </section>
@@ -417,7 +405,6 @@ export default async function ReportsPage({
                   <td className="py-3 px-4"><Link href={`/parcels/${p.id}`} className="underline underline-offset-2 hover:text-navy-700">{p.parcel_number ?? p.id}</Link></td>
                   <td className="py-3 px-4">{p.origin ?? ""} → {p.destination ?? ""}</td>
                   <td className="py-3 px-4">{formatInr(p.collection_amount ?? 0)}</td>
-                  <td className="py-3 px-4">{formatInr(p.driver_payable ?? 0)}</td>
                   <td className="py-3 px-4">{formatIndiaShortDateOnly(p.booking_date ?? "")}</td>
                 </tr>
               )) || (
@@ -575,27 +562,19 @@ export default async function ReportsPage({
 
 interface CardProps {
   totalCollection?: number;
-  totalDriverPayable?: number;
   totalExpenses?: number;
   netProfit?: number;
   title: string;
   inr: string;
 }
 
-function Card({ title, inr, totalCollection, totalDriverPayable, totalExpenses, netProfit }: CardProps) {
-  const LabelMap: Record<string, string> = {
-    totalCollection: "Collection",
-    totalDriverPayable: "Driver Payable",
-    totalExpenses: "Expenses",
-    netProfit: "Net Profit",
-  };
-
-  const val = totalCollection ?? totalDriverPayable ?? totalExpenses ?? netProfit ?? 0;
+function Card({ title, inr, totalCollection, totalExpenses, netProfit }: CardProps) {
+  const val = totalCollection ?? totalExpenses ?? netProfit ?? 0;
   const sign = val < 0 ? "text-red-600" : "text-slate-900";
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm text-right">
-      <p className="text-xs font-medium uppercase tracking-[0.1em] text-slate-500">{LabelMap[title]}</p>
+      <p className="text-xs font-medium uppercase tracking-[0.1em] text-slate-500">{title}</p>
       <p className={`mt-1 font-semibold text-2xl ${sign}`}>{inr}</p>
     </div>
   );

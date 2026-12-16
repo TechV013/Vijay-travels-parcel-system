@@ -16,10 +16,8 @@ export const metadata = {
 
 const SEARCH_COLUMNS = [
   "parcel_number",
-  "sender_name",
+  "bill_number",
   "sender_phone",
-  "receiver_name",
-  "receiver_phone",
   "origin",
   "destination",
   "goods_description",

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireAdmin, requireProfile } from "@/lib/auth/dal";
 import {
+  composeExpenseDescription,
   expenseFormSchema,
   parseExpenseId,
   readExpenseForm,
@@ -49,6 +50,11 @@ export async function createExpenseAction(
   }
 
   const data = parsed.data;
+  const description = composeExpenseDescription(
+    data.category,
+    data.custom_name,
+    data.description,
+  );
   let expenseId: number | undefined;
 
   try {
@@ -62,7 +68,7 @@ export async function createExpenseAction(
         [
           data.expense_date,
           data.category,
-          data.description,
+          description,
           data.amount,
           data.notes,
           profile.id,
@@ -107,6 +113,11 @@ export async function updateExpenseAction(
   }
 
   const data = parsed.data;
+  const description = composeExpenseDescription(
+    data.category,
+    data.custom_name,
+    data.description,
+  );
 
   try {
     const existing = await withActor(profile.id, (run) =>
@@ -139,7 +150,7 @@ export async function updateExpenseAction(
         [
           data.expense_date,
           data.category,
-          data.description,
+          description,
           data.amount,
           data.notes,
           profile.id,

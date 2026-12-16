@@ -35,6 +35,7 @@ import type { ExpenseCategory } from "@/lib/db/types";
 export type ExpenseFormDefaults = {
   expense_date: string;
   category: ExpenseCategory;
+  custom_name: string;
   description: string;
   amount: string;
   notes: string;
@@ -174,9 +175,14 @@ export function ExpenseForm({
                   name="category"
                   value={values.category}
                   required
-                  onChange={(event) =>
-                    setField("category", event.target.value as ExpenseCategory)
-                  }
+                  onChange={(event) => {
+                    const next = event.target.value as ExpenseCategory;
+                    setValues((current) => ({
+                      ...current,
+                      category: next,
+                      custom_name: next === "other" ? current.custom_name : "",
+                    }));
+                  }}
                   aria-invalid={errors.category ? true : undefined}
                   aria-describedby={
                     errors.category ? "category-error" : undefined
@@ -201,6 +207,48 @@ export function ExpenseForm({
                 <FieldError id="category-error" message={errors.category} />
               ) : null}
             </div>
+
+            {values.category === "other" ? (
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="custom_name"
+                  className="mb-1.5 block text-sm font-medium text-slate-800"
+                >
+                  Expense name
+                  <span className="ml-0.5 text-red-600" aria-hidden>
+                    *
+                  </span>
+                </label>
+                <input
+                  id="custom_name"
+                  name="custom_name"
+                  value={values.custom_name}
+                  onChange={onInputChange}
+                  placeholder="e.g. Tea, Food, Chai"
+                  autoComplete="off"
+                  maxLength={60}
+                  required
+                  aria-invalid={errors.custom_name ? true : undefined}
+                  aria-describedby={
+                    errors.custom_name ? "custom_name-error" : "custom_name-hint"
+                  }
+                  className={inputClass(Boolean(errors.custom_name))}
+                />
+                {errors.custom_name ? (
+                  <FieldError
+                    id="custom_name-error"
+                    message={errors.custom_name}
+                  />
+                ) : (
+                  <p
+                    id="custom_name-hint"
+                    className="mt-1.5 text-xs leading-5 text-slate-500"
+                  >
+                    Type the kind of expense. This will appear with the Other category.
+                  </p>
+                )}
+              </div>
+            ) : null}
 
             <div className="sm:col-span-2">
               <label
@@ -344,7 +392,9 @@ export function ExpenseForm({
                   Category
                 </dt>
                 <dd className="font-medium text-slate-900">
-                  {expenseCategoryLabels[values.category]}
+                  {values.category === "other" && values.custom_name.trim()
+                    ? `Other · ${values.custom_name.trim()}`
+                    : expenseCategoryLabels[values.category]}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 pt-2.5">

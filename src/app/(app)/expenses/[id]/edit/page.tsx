@@ -5,7 +5,7 @@ import { Archive } from "lucide-react";
 import { ExpenseForm } from "@/components/expense-form";
 import { PageHeader } from "@/components/page-header";
 import { requireProfile } from "@/lib/auth/dal";
-import { parseExpenseId } from "@/lib/expenses/schema";
+import { parseExpenseId, splitExpenseDescription } from "@/lib/expenses/schema";
 import { query } from "@/lib/pg";
 import type { ExpenseRow } from "@/lib/db/types";
 
@@ -37,6 +37,7 @@ export default async function EditExpensePage({
   }
 
   const expense = expenseRows[0];
+  const split = splitExpenseDescription(expense.category, expense.description);
 
   if (expense.archived_at) {
     return (
@@ -78,7 +79,8 @@ export default async function EditExpensePage({
         defaults={{
           expense_date: expense.expense_date,
           category: expense.category,
-          description: expense.description,
+          custom_name: split.customName,
+          description: split.description,
           amount: expense.amount.toFixed(2),
           notes: expense.notes ?? "",
         }}

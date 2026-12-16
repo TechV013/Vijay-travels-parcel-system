@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin, requireProfile } from "@/lib/auth/dal";
+import { requireAdmin } from "@/lib/auth/dal";
 import { fieldErrorsFrom } from "@/lib/form";
 import {
+  isKnownDestination,
   parcelFormSchema,
   parseParcelId,
   readParcelForm,
@@ -37,7 +38,7 @@ export async function createParcelAction(
   _previousState: ParcelFormState,
   formData: FormData,
 ): Promise<ParcelFormState> {
-  const profile = await requireProfile();
+  const profile = await requireAdmin();
 
   const parsed = parcelFormSchema.safeParse(readParcelForm(formData));
 
@@ -49,31 +50,34 @@ export async function createParcelAction(
   }
 
   const data = parsed.data;
+  if (!isKnownDestination(data.destination)) {
+    return formFailure("Choose a destination from the route list.", {
+      destination: "Choose a route from the list.",
+    });
+  }
+
   let parcelId: number | undefined;
 
   try {
     const rows = await withActor(profile.id, (run) =>
       run<{ id: number }>(
         `INSERT INTO public.parcels (
-           booking_date, sender_name, sender_phone, receiver_name,
-           receiver_phone, origin, destination, goods_description,
-           collection_amount, driver_payable, payment_status, notes,
+           booking_date, bill_number, sender_phone,
+           origin, destination, goods_description,
+           collection_amount, payment_status, notes,
            created_by, updated_by
          ) VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10
          )
          RETURNING id`,
         [
           data.booking_date,
-          data.sender_name,
+          data.bill_number,
           data.sender_phone,
-          data.receiver_name,
-          data.receiver_phone,
           data.origin,
           data.destination,
           data.goods_description,
           data.collection_amount,
-          data.driver_payable,
           data.payment_status,
           data.notes,
           profile.id,
@@ -100,9 +104,10 @@ export async function updateParcelAction(
   _previousState: ParcelFormState,
   formData: FormData,
 ): Promise<ParcelFormState> {
-  const profile = await requireProfile();
+  const profile = await requireAdmin();
 
-  const parcelId = parseParcelId(formData.get("id"));
+  const rawId = formData.get("id");
+  const parcelId = typeof rawId === "string" ? parseParcelId(rawId) : null;
 
   if (!parcelId) {
     return formFailure("This parcel could not be found.");
@@ -121,8 +126,8 @@ export async function updateParcelAction(
 
   try {
     const existing = await withActor(profile.id, (run) =>
-      run<{ id: number; archived_at: string | null }>(
-        "SELECT id, archived_at FROM public.parcels WHERE id = $1",
+      run<{ id: number; archived_at: string | null; destination: string }>(
+        "SELECT id, archived_at, destination FROM public.parcels WHERE id = $1",
         [parcelId],
       ),
     );
@@ -137,34 +142,38 @@ export async function updateParcelAction(
       );
     }
 
+    // Allow saving legacy rows whose destination predates the fixed route list.
+    if (
+      !isKnownDestination(data.destination) &&
+      data.destination !== existing[0].destination
+    ) {
+      return formFailure("Choose a destination from the route list.", {
+        destination: "Choose a route from the list.",
+      });
+    }
+
     await withActor(profile.id, (run) =>
       run(
-        `UPDATE public.parcels SET
-           booking_date = $1,
-           sender_name = $2,
-           sender_phone = $3,
-           receiver_name = $4,
-           receiver_phone = $5,
-           origin = $6,
-           destination = $7,
-           goods_description = $8,
-           collection_amount = $9,
-           driver_payable = $10,
-           payment_status = $11,
-           notes = $12,
-           updated_by = $13
-         WHERE id = $14`,
+        `UPDATE public.parcels
+         SET booking_date = $1,
+             bill_number = $2,
+             sender_phone = $3,
+             origin = $4,
+             destination = $5,
+             goods_description = $6,
+             collection_amount = $7,
+             payment_status = $8,
+             notes = $9,
+             updated_by = $10
+         WHERE id = $11`,
         [
           data.booking_date,
-          data.sender_name,
+          data.bill_number,
           data.sender_phone,
-          data.receiver_name,
-          data.receiver_phone,
           data.origin,
           data.destination,
           data.goods_description,
           data.collection_amount,
-          data.driver_payable,
           data.payment_status,
           data.notes,
           profile.id,
@@ -173,12 +182,16 @@ export async function updateParcelAction(
       ),
     );
   } catch (error) {
-    console.error("Unable to update the parcel.", errorMessage(error));
-    return formFailure("The changes could not be saved. Please try again.");
+    console.error(
+      `Unable to update parcel ${parcelId}.`,
+      errorMessage(error),
+    );
+    return formFailure("The parcel could not be saved. Please try again.");
   }
 
-  revalidatePath(`/parcels/${parcelId}`);
   revalidatePath("/parcels");
+  revalidatePath(`/parcels/${parcelId}`);
+  revalidatePath("/dashboard");
   redirect(`/parcels/${parcelId}?updated=1`);
 }
 
@@ -186,67 +199,75 @@ export async function archiveParcelAction(
   _previousState: ParcelActionState,
   formData: FormData,
 ): Promise<ParcelActionState> {
-  return setParcelArchived(formData, true);
+  const profile = await requireAdmin();
+  const rawId = formData.get("id");
+  const parcelId = typeof rawId === "string" ? parseParcelId(rawId) : null;
+
+  if (!parcelId) {
+    return { error: "This parcel could not be found." };
+  }
+
+  try {
+    await withActor(profile.id, (run) =>
+      run(
+        `UPDATE public.parcels
+         SET archived_at = now(),
+             archived_by = $1,
+             updated_by = $1
+         WHERE id = $2
+           AND archived_at IS NULL`,
+        [profile.id, parcelId],
+      ),
+    );
+  } catch (error) {
+    console.error(
+      `Unable to archive parcel ${parcelId}.`,
+      errorMessage(error),
+    );
+    return { error: "The parcel could not be archived. Please try again." };
+  }
+
+  revalidatePath("/parcels");
+  revalidatePath(`/parcels/${parcelId}`);
+  revalidatePath("/dashboard");
+  redirect(`/parcels/${parcelId}?archived=1`);
 }
 
 export async function restoreParcelAction(
   _previousState: ParcelActionState,
   formData: FormData,
 ): Promise<ParcelActionState> {
-  return setParcelArchived(formData, false);
-}
-
-/**
- * Single place for archive state changes. `requireAdmin` runs here, not only
- * in the UI, and the database trigger enforces the same rule again.
- */
-async function setParcelArchived(
-  formData: FormData,
-  archived: boolean,
-): Promise<ParcelActionState> {
   const profile = await requireAdmin();
-  const parcelId = parseParcelId(formData.get("id"));
+  const rawId = formData.get("id");
+  const parcelId = typeof rawId === "string" ? parseParcelId(rawId) : null;
 
   if (!parcelId) {
     return { error: "This parcel could not be found." };
   }
 
-  let rows: { id: number }[];
-
   try {
-    rows = await withActor(profile.id, (run) =>
-      run<{ id: number }>(
-        archived
-          ? `UPDATE public.parcels
-                SET archived_at = now(), archived_by = $1, updated_by = $1
-              WHERE id = $2
-              RETURNING id`
-          : `UPDATE public.parcels
-                SET archived_at = NULL, archived_by = NULL, updated_by = $1
-              WHERE id = $2
-              RETURNING id`,
+    await withActor(profile.id, (run) =>
+      run(
+        `UPDATE public.parcels
+         SET archived_at = NULL,
+             archived_by = NULL,
+             updated_by = $1
+         WHERE id = $2
+           AND archived_at IS NOT NULL`,
         [profile.id, parcelId],
       ),
     );
   } catch (error) {
     console.error(
-      "Unable to change the parcel archive state.",
+      `Unable to restore parcel ${parcelId}.`,
       errorMessage(error),
     );
-    return {
-      error: archived
-        ? "The parcel could not be archived. Please try again."
-        : "The parcel could not be restored. Please try again.",
-    };
+    return { error: "The parcel could not be restored. Please try again." };
   }
 
-  if (rows.length === 0) {
-    return { error: "This parcel could not be found." };
-  }
-
-  revalidatePath(`/parcels/${parcelId}`);
   revalidatePath("/parcels");
+  revalidatePath(`/parcels/${parcelId}`);
   revalidatePath("/dashboard");
-
-  return undefined;
+  redirect(`/parcels/${parcelId}?restored=1`);
 }
+

@@ -20,7 +20,11 @@ import {
   archiveExpenseAction,
   restoreExpenseAction,
 } from "@/lib/expenses/actions";
-import { expenseCategoryLabels, parseExpenseId } from "@/lib/expenses/schema";
+import {
+  expenseCategoryLabels,
+  parseExpenseId,
+  splitExpenseDescription,
+} from "@/lib/expenses/schema";
 import { formatIndiaDateOnly, formatIndiaDateTime, formatInr } from "@/lib/format";
 import { query } from "@/lib/pg";
 import type {
@@ -57,6 +61,10 @@ export default async function ExpensePage({
   }
 
   const expense = expenseRows[0];
+  const { customName, description } = splitExpenseDescription(
+    expense.category,
+    expense.description,
+  );
   const { created, updated } = await searchParams;
   const isAdmin = profile.role === "admin";
   const isArchived = expense.archived_at !== null;
@@ -98,7 +106,7 @@ export default async function ExpensePage({
       <PageHeader
         eyebrow="Finance"
         title="Expense record"
-        description={`${expense.description} · ${formatIndiaDateOnly(expense.expense_date)}`}
+        description={`${customName ? `${customName} · ${description}` : description} · ${formatIndiaDateOnly(expense.expense_date)}`}
       />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -184,12 +192,17 @@ export default async function ExpensePage({
 
             <div className="px-5 py-5">
               <p className="text-base font-medium leading-7 text-slate-900">
-                {expense.description}
+                {description}
               </p>
 
               <dl className="mt-5 space-y-4">
                 <DetailRow label="Category">
-                  <ExpenseCategoryBadge category={expense.category} />
+                  <div>
+                    <ExpenseCategoryBadge category={expense.category} />
+                    {customName ? (
+                      <p className="mt-1.5 text-sm text-slate-700">{customName}</p>
+                    ) : null}
+                  </div>
                 </DetailRow>
                 <DetailRow label="Expense date">
                   <span className="inline-flex items-center gap-1.5">
@@ -269,6 +282,11 @@ export default async function ExpensePage({
               <ExpenseCategoryBadge category={expense.category} />
               {isArchived ? <ArchivedBadge /> : null}
             </div>
+            {customName ? (
+              <p className="mt-2 text-sm font-medium text-slate-800">
+                {customName}
+              </p>
+            ) : null}
 
             <dl className="mt-4 space-y-2.5 border-t border-slate-100 pt-3 text-sm">
               <SummaryRow
@@ -277,12 +295,16 @@ export default async function ExpensePage({
               />
               <SummaryRow
                 label="Category"
-                value={expenseCategoryLabels[expense.category]}
+                value={
+                  customName
+                    ? `Other · ${customName}`
+                    : expenseCategoryLabels[expense.category]
+                }
               />
             </dl>
 
             <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500 ring-1 ring-slate-200/70">
-              Net profit is calculated as collection minus driver payable minus
+              Net profit is calculated as collection minus
               expenses in the accounting phase.
             </p>
           </section>

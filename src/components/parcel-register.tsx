@@ -96,7 +96,7 @@ export function ParcelRegister({
             >
               <span>Parcel</span>
               <span>Route and goods</span>
-              <span>Sender and receiver</span>
+              <span>Bill & phone</span>
               <span className="text-right">Amounts</span>
             </div>
 
@@ -167,12 +167,9 @@ function ParcelRegisterRow({ parcel }: { parcel: ParcelRow }) {
 
       <div className="mt-2 min-w-0 lg:mt-0">
         <p className="truncate text-sm text-slate-700">
-          {parcel.sender_name}{" "}
-          <span className="text-slate-400">to</span>{" "}
-          {parcel.receiver_name}
-        </p>
+          {parcel.bill_number}</p>
         <p className="mt-0.5 truncate text-xs text-slate-500">
-          {parcel.sender_phone} · {parcel.receiver_phone}
+          {parcel.sender_phone}
         </p>
       </div>
 
@@ -183,12 +180,7 @@ function ParcelRegisterRow({ parcel }: { parcel: ParcelRow }) {
           </span>
           {formatInr(parcel.collection_amount)}
         </p>
-        <p className="text-xs text-slate-500">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 lg:sr-only">
-            Driver{" "}
-          </span>
-          {formatInr(parcel.driver_payable)}
-        </p>
+
       </div>
     </Link>
   );

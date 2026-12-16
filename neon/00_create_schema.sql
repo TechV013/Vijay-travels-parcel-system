@@ -49,15 +49,12 @@ CREATE TABLE IF NOT EXISTS parcels (
     DEFAULT ('VT-' || lpad(nextval('parcel_number_seq')::text, 6, '0')),
   booking_date DATE NOT NULL
     DEFAULT ((now() AT TIME ZONE 'Asia/Kolkata')::date),
-  sender_name TEXT NOT NULL,
+  bill_number TEXT NOT NULL,
   sender_phone TEXT NOT NULL,
-  receiver_name TEXT NOT NULL,
-  receiver_phone TEXT NOT NULL,
   origin TEXT NOT NULL,
   destination TEXT NOT NULL,
   goods_description TEXT NOT NULL,
   collection_amount NUMERIC(12, 2) NOT NULL,
-  driver_payable NUMERIC(12, 2) NOT NULL DEFAULT 0,
   payment_status TEXT NOT NULL DEFAULT 'pending',
   notes TEXT,
   archived_at TIMESTAMPTZ,
@@ -67,17 +64,492 @@ CREATE TABLE IF NOT EXISTS parcels (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT parcels_identity_text CHECK (
-    char_length(btrim(sender_name)) BETWEEN 2 AND 120
-    AND char_length(btrim(receiver_name)) BETWEEN 2 AND 120
+    char_length(btrim(bill_number)) BETWEEN 1 AND 60
     AND char_length(btrim(origin)) BETWEEN 2 AND 120
     AND char_length(btrim(destination)) BETWEEN 2 AND 120
     AND char_length(btrim(goods_description)) BETWEEN 2 AND 200
   ),
   CONSTRAINT parcels_phone_format CHECK (
-    sender_phone ~ '^[0-9+() -]{6,20}$'
-    AND receiver_phone ~ '^[0-9+() -]{6,20}$'
+    sender_phone ~ '^[0-9+() -]{6,20}
+  CONSTRAINT parcels_amounts CHECK (
+    collection_amount >= 0
+  ),
+  CONSTRAINT parcels_payment_status_allowed CHECK (
+    payment_status IN ('paid', 'pending')
+  ),
+  CONSTRAINT parcels_notes_length CHECK (
+    notes IS NULL OR char_length(notes) <= 500
+  )
+);
+
+COMMENT ON TABLE parcels IS 'Daily parcel register. Rows are soft-archived, never deleted.';
+
+CREATE INDEX IF NOT EXISTS parcels_booking_date_idx
+  ON parcels (booking_date DESC, id DESC);
+
+-- Updated at trigger
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  new.updated_at = now();
+  RETURN new;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS parcels_set_updated_at ON parcels;
+CREATE TRIGGER parcels_set_updated_at
+  BEFORE UPDATE ON parcels
+  FOR EACH ROW
+  EXECUTE FUNCTION set_updated_at();
+
+-- Admin check function
+CREATE OR REPLACE FUNCTION is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM profiles
+    WHERE id = current_user_id()
+      AND role = 'admin'
+      AND is_active
+  );
+$$;
+
+-- Helper to get current user ID from session
+CREATE OR REPLACE FUNCTION current_user_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT (current_setting('app.current_user_id', true))::uuid;
+$$;
+
+REVOKE ALL ON FUNCTION set_updated_at() FROM PUBLIC;
+REVOKE ALL ON FUNCTION is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION is_admin() TO authenticated;
+
+-- Active user check
+CREATE OR REPLACE FUNCTION is_active_user()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM profiles
+    WHERE id = current_user_id()
+      AND is_active
+  );
+$$;
+
+REVOKE ALL ON FUNCTION is_active_user() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION is_active_user() TO authenticated;
+
+-- Parcel update guard
+CREATE OR REPLACE FUNCTION guard_parcel_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF new.id IS DISTINCT FROM old.id
+     OR new.parcel_number IS DISTINCT FROM old.parcel_number
+     OR new.created_at IS DISTINCT FROM old.created_at
+     OR new.created_by IS DISTINCT FROM old.created_by THEN
+    RAISE EXCEPTION 'Parcel identity fields cannot be changed.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF current_user_id() IS NOT NULL AND NOT is_admin() THEN
+    IF new.archived_at IS DISTINCT FROM old.archived_at
+       OR new.archived_by IS DISTINCT FROM old.archived_by THEN
+      RAISE EXCEPTION 'Only the owner can archive or restore parcels.'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  new.updated_at = now();
+  RETURN new;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS parcels_guard_update ON parcels;
+CREATE TRIGGER parcels_guard_update
+  BEFORE UPDATE ON parcels
+  FOR EACH ROW
+  EXECUTE FUNCTION guard_parcel_update();
+
+-- RLS for parcels
+ALTER TABLE parcels ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE parcels FROM PUBLIC;
+GRANT SELECT ON TABLE parcels TO authenticated;
+GRANT INSERT (
+  booking_date,
+  sender_name,
+  sender_phone,
+  receiver_name,
+  receiver_phone,
+  origin,
+  destination,
+  goods_description,
+  collection_amount,
+  driver_payable,
+  payment_status,
+  notes,
+  created_by,
+  updated_by
+) ON TABLE parcels TO authenticated;
+
+GRANT UPDATE (
+  booking_date,
+  sender_name,
+  sender_phone,
+  receiver_name,
+  receiver_phone,
+  origin,
+  destination,
+  goods_description,
+  collection_amount,
+  driver_payable,
+  payment_status,
+  notes,
+  archived_at,
+  archived_by,
+  updated_by
+) ON TABLE parcels TO authenticated;
+
+GRANT USAGE ON SEQUENCE parcel_number_seq TO authenticated;
+
+DROP POLICY IF EXISTS parcels_select_active ON parcels;
+CREATE POLICY parcels_select_active
+  ON parcels
+  FOR SELECT
+  TO authenticated
+  USING (is_active_user());
+
+DROP POLICY IF EXISTS parcels_insert_active ON parcels;
+CREATE POLICY parcels_insert_active
+  ON parcels
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    is_active_user()
+    AND created_by = current_user_id()
+  );
+
+DROP POLICY IF EXISTS parcels_update_active ON parcels;
+CREATE POLICY parcels_update_active
+  ON parcels
+  FOR UPDATE
+  TO authenticated
+  USING (is_active_user())
+  WITH CHECK (is_active_user());
+
+-- -----------------------------------------------------------------------------
+-- EXPENSES TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS expenses (
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  expense_date DATE NOT NULL
+    DEFAULT ((now() AT TIME ZONE 'Asia/Kolkata')::date),
+  category TEXT NOT NULL,
+  description TEXT NOT NULL,
+  amount NUMERIC(12, 2) NOT NULL,
+  notes TEXT,
+  archived_at TIMESTAMPTZ,
+  archived_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  created_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT expenses_category_allowed CHECK (
+    category IN (
+      'fuel',
+      'driver_advance',
+      'maintenance',
+      'toll_parking',
+      'loading_unloading',
+      'office',
+      'other'
+    )
+  ),
+  CONSTRAINT expenses_description_length CHECK (
+    char_length(btrim(description)) BETWEEN 2 AND 200
+  ),
+  CONSTRAINT expenses_amount_positive CHECK (amount > 0),
+  CONSTRAINT expenses_notes_length CHECK (
+    notes IS NULL OR char_length(notes) <= 500
+  )
+);
+
+COMMENT ON TABLE expenses IS 'Daily operating expenses. Rows are soft-archived, never deleted.';
+
+CREATE INDEX IF NOT EXISTS expenses_date_idx
+  ON expenses (expense_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS expenses_category_date_idx
+  ON expenses (category, expense_date DESC);
+
+-- Expense update guard
+CREATE OR REPLACE FUNCTION guard_expense_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF new.id IS DISTINCT FROM old.id
+     OR new.created_at IS DISTINCT FROM old.created_at
+     OR new.created_by IS DISTINCT FROM old.created_by THEN
+    RAISE EXCEPTION 'Expense identity fields cannot be changed.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF current_user_id() IS NOT NULL AND NOT is_admin() THEN
+    IF new.archived_at IS DISTINCT FROM old.archived_at
+       OR new.archived_by IS DISTINCT FROM old.archived_by THEN
+      RAISE EXCEPTION 'Only the owner can archive or restore expenses.'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  new.updated_at = now();
+  RETURN new;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS expenses_guard_update ON expenses;
+CREATE TRIGGER expenses_guard_update
+  BEFORE UPDATE ON expenses
+  FOR EACH ROW
+  EXECUTE FUNCTION guard_expense_update();
+
+ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE expenses FROM PUBLIC;
+GRANT SELECT ON TABLE expenses TO authenticated;
+
+GRANT INSERT (
+  expense_date,
+  category,
+  description,
+  amount,
+  notes,
+  created_by,
+  updated_by
+) ON TABLE expenses TO authenticated;
+
+GRANT UPDATE (
+  expense_date,
+  category,
+  description,
+  amount,
+  notes,
+  archived_at,
+  archived_by,
+  updated_by
+) ON TABLE expenses TO authenticated;
+
+DROP POLICY IF EXISTS expenses_select_active ON expenses;
+CREATE POLICY expenses_select_active
+  ON expenses
+  FOR SELECT
+  TO authenticated
+  USING (is_active_user());
+
+DROP POLICY IF EXISTS expenses_insert_active ON expenses;
+CREATE POLICY expenses_insert_active
+  ON expenses
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    is_active_user()
+    AND created_by = current_user_id()
+  );
+
+DROP POLICY IF EXISTS expenses_update_active ON expenses;
+CREATE POLICY expenses_update_active
+  ON expenses
+  FOR UPDATE
+  TO authenticated
+  USING (is_active_user())
+  WITH CHECK (is_active_user());
+
+-- -----------------------------------------------------------------------------
+-- ACTIVITY LOG
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS activity_log (
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  actor_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT activity_log_action_length CHECK (
+    char_length(action) BETWEEN 3 AND 60
+  ),
+  CONSTRAINT activity_log_summary_length CHECK (
+    char_length(summary) BETWEEN 3 AND 400
+  )
+);
+
+COMMENT ON TABLE activity_log IS 'Owner-only audit trail written by database triggers.';
+
+CREATE INDEX IF NOT EXISTS activity_log_entity_idx
+  ON activity_log (entity_type, entity_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS activity_log_created_at_idx
+  ON activity_log (created_at DESC);
+
+-- Parcel activity trigger
+CREATE OR REPLACE FUNCTION log_parcel_activity()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  actor UUID := current_user_id();
+  log_action TEXT;
+  log_summary TEXT;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    log_action := 'parcel.created';
+    log_summary := format(
+      'Parcel %s created (%s to %s).',
+      NEW.parcel_number,
+      NEW.origin,
+      NEW.destination
+    );
+  ELSIF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL THEN
+    log_action := 'parcel.archived';
+    log_summary := format('Parcel %s archived.', NEW.parcel_number);
+  ELSIF NEW.archived_at IS NULL AND OLD.archived_at IS NOT NULL THEN
+    log_action := 'parcel.restored';
+    log_summary := format('Parcel %s restored.', NEW.parcel_number);
+  ELSE
+    log_action := 'parcel.updated';
+    log_summary := format('Parcel %s updated.', NEW.parcel_number);
+  END IF;
+
+  INSERT INTO activity_log (actor_id, action, entity_type, entity_id, summary)
+  VALUES (actor, log_action, 'parcel', NEW.id::text, log_summary);
+
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS parcels_log_activity ON parcels;
+CREATE TRIGGER parcels_log_activity
+  AFTER INSERT OR UPDATE ON parcels
+  FOR EACH ROW
+  EXECUTE FUNCTION log_parcel_activity();
+
+-- Expense activity trigger
+CREATE OR REPLACE FUNCTION log_expense_activity()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  actor UUID := current_user_id();
+  log_action TEXT;
+  log_summary TEXT;
+  amount_text TEXT := to_char(NEW.amount, 'FM9999999990.00');
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    log_action := 'expense.created';
+    log_summary := format(
+      'Expense recorded: %s, INR %s.',
+      NEW.description,
+      amount_text
+    );
+  ELSIF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL THEN
+    log_action := 'expense.archived';
+    log_summary := format(
+      'Expense archived: %s, INR %s.',
+      NEW.description,
+      amount_text
+    );
+  ELSIF NEW.archived_at IS NULL AND OLD.archived_at IS NOT NULL THEN
+    log_action := 'expense.restored';
+    log_summary := format(
+      'Expense restored: %s, INR %s.',
+      NEW.description,
+      amount_text
+    );
+  ELSE
+    log_action := 'expense.updated';
+    log_summary := format(
+      'Expense updated: %s, INR %s.',
+      NEW.description,
+      amount_text
+    );
+  END IF;
+
+  INSERT INTO activity_log (actor_id, action, entity_type, entity_id, summary)
+  VALUES (actor, log_action, 'expense', NEW.id::text, log_summary);
+
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS expenses_log_activity ON expenses;
+CREATE TRIGGER expenses_log_activity
+  AFTER INSERT OR UPDATE ON expenses
+  FOR EACH ROW
+  EXECUTE FUNCTION log_expense_activity();
+
+ALTER TABLE activity_log ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE activity_log FROM PUBLIC;
+GRANT SELECT ON TABLE activity_log TO authenticated;
+
+DROP POLICY IF EXISTS activity_log_select_admin ON activity_log;
+CREATE POLICY activity_log_select_admin
+  ON activity_log
+  FOR SELECT
+  TO authenticated
+  USING (is_admin());
+
+-- -----------------------------------------------------------------------------
+-- PROFILES TABLE UPDATES
+-- -----------------------------------------------------------------------------
+-- Ensure updated_at trigger exists
+DROP TRIGGER IF EXISTS profiles_set_updated_at ON profiles;
+CREATE TRIGGER profiles_set_updated_at
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- LOCAL ADMIN ACCOUNT SETUP
+-- -----------------------------------------------------------------------------
+-- Create admin user (replace with actual values)
+-- INSERT INTO auth_users (id, email, password_hash, email_confirmed_at)
+-- VALUES (gen_random_uuid(), 'owner@vijaytravels.com', '$2a$10$...', now())
+-- ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash;
+
+-- INSERT INTO profiles (id, full_name, role, is_active)
+-- SELECT id, 'Owner', 'admin', true FROM auth_users WHERE email = 'owner@vijaytravels.com'
+-- ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
     AND length(regexp_replace(sender_phone, '[^0-9]', '', 'g')) >= 6
-    AND length(regexp_replace(receiver_phone, '[^0-9]', '', 'g')) >= 6
   ),
   CONSTRAINT parcels_amounts CHECK (
     collection_amount >= 0

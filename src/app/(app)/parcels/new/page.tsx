@@ -1,16 +1,17 @@
 import { ParcelForm } from "@/components/parcel-form";
 import { PageHeader } from "@/components/page-header";
-import { requireProfile } from "@/lib/auth/dal";
+import { requireAdmin } from "@/lib/auth/dal";
 import { todayInIndia } from "@/lib/format";
+import { PARCEL_ORIGIN } from "@/lib/parcels/schema";
 
 export const metadata = {
   title: "New Parcel Entry",
 };
 
 export default async function NewParcelPage() {
-  // The form's Server Action re-checks the profile; this guard also keeps the
+  // The form's Server Action re-checks the owner role; this guard also keeps the
   // page itself behind authentication.
-  await requireProfile();
+  await requireAdmin();
 
   return (
     <>
@@ -24,15 +25,12 @@ export default async function NewParcelPage() {
         mode="create"
         defaults={{
           booking_date: todayInIndia(),
-          sender_name: "",
+          bill_number: "",
           sender_phone: "",
-          receiver_name: "",
-          receiver_phone: "",
-          origin: "",
+          origin: PARCEL_ORIGIN,
           destination: "",
           goods_description: "",
           collection_amount: "",
-          driver_payable: "0",
           payment_status: "pending",
           notes: "",
         }}

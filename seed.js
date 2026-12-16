@@ -84,19 +84,18 @@ async function upsertAccount(client, account) {
     if (existing.rowCount === 0) {
       await client.query(
         `INSERT INTO public.parcels (
-           parcel_number, booking_date, sender_name, sender_phone,
-           receiver_name, receiver_phone, origin, destination,
-           goods_description, collection_amount, driver_payable,
+           parcel_number, booking_date, bill_number, sender_phone,
+           origin, destination,
+           goods_description, collection_amount,
            payment_status, notes, created_by, updated_by
          ) VALUES (
            'VT-000001',
            (now() AT TIME ZONE 'Asia/Kolkata')::date,
-           'Unknown sender', '0000000000',
-           'Unknown receiver', '0000000000',
+           'LEGACY-VT-000001', '0000000000',
            'Sikar', 'Sikar',
-           'Parcel (details to confirm)', 1200, 500,
+           'Parcel (details to confirm)', 1200,
            'pending',
-           'Imported from the old Supabase register. Sender and receiver details were not included in the export.',
+           'Imported from the old Supabase register. Original sender/receiver details were not included in the export.',
            $1, $1
          )`,
         [admin.id],

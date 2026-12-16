@@ -67,7 +67,7 @@ export function ParcelRegisterFiltersBar({
             id="parcel-search-hint"
             className="mt-1.5 text-[11px] leading-4 text-slate-500"
           >
-            Matches parcel number, sender, receiver, phone, route, or goods.
+            Matches parcel number, bill number, phone, route, or goods.
           </p>
         </div>
 

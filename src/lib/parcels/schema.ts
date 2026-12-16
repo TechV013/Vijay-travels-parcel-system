@@ -14,6 +14,24 @@ export const paymentStatusLabels: Record<PaymentStatus, string> = {
   pending: "Pending",
 };
 
+/** Fixed Agra routes. Dropdown shows the full label; the stored destination is the city. */
+export const PARCEL_ORIGIN = "Agra" as const;
+
+export const PARCEL_DESTINATIONS = [
+  "Chandigarh",
+  "Amritsar",
+  "Ganganagar",
+  "Vijaynagar",
+  "Bhilwara",
+  "Pilani",
+] as const;
+
+export type ParcelDestination = (typeof PARCEL_DESTINATIONS)[number];
+
+export function parcelRouteLabel(destination: string): string {
+  return `${PARCEL_ORIGIN} → ${destination}`;
+}
+
 function phoneNumber(label: string) {
   return z.preprocess(
     trimText,
@@ -39,43 +57,49 @@ const notes = optionalNotes(500);
 
 export const parcelFormSchema = z.object({
   booking_date: bookingDate,
-  sender_name: requiredText("the sender name", 120),
-  sender_phone: phoneNumber("sender phone number"),
-  receiver_name: requiredText("the receiver name", 120),
-  receiver_phone: phoneNumber("receiver phone number"),
-  origin: requiredText("the starting city or office", 120),
-  destination: requiredText("the destination city or office", 120),
+  bill_number: requiredText("the bill number", 60),
+  sender_phone: phoneNumber("phone number"),
+  origin: z.preprocess(
+    trimText,
+    z.literal(PARCEL_ORIGIN, {
+      error: `Starting city must be ${PARCEL_ORIGIN}.`,
+    }),
+  ),
+  destination: z.preprocess(
+    trimText,
+    z
+      .string({ error: "Choose a destination." })
+      .min(2, { error: "Choose a destination." })
+      .max(120, { error: "Destination is too long." }),
+  ),
   goods_description: requiredText("the goods description", 200),
   collection_amount: moneyInput("the collection amount"),
-  driver_payable: moneyInput("the driver payable"),
   payment_status: z.enum(PAYMENT_STATUSES, {
     error: "Choose a payment status.",
   }),
   notes,
 });
 
-export type ParcelFormInput = z.output<typeof parcelFormSchema>;
+export type ParcelFormValues = z.infer<typeof parcelFormSchema>;
 
-/** Extracts the required form fields from a FormData instance. */
-export function readParcelForm(formData: FormData) {
+export function readParcelForm(formData: FormData): ParcelFormValues {
   return {
     booking_date: formData.get("booking_date"),
-    sender_name: formData.get("sender_name"),
+    bill_number: formData.get("bill_number"),
     sender_phone: formData.get("sender_phone"),
-    receiver_name: formData.get("receiver_name"),
-    receiver_phone: formData.get("receiver_phone"),
     origin: formData.get("origin"),
     destination: formData.get("destination"),
     goods_description: formData.get("goods_description"),
     collection_amount: formData.get("collection_amount"),
-    driver_payable: formData.get("driver_payable"),
     payment_status: formData.get("payment_status"),
     notes: formData.get("notes"),
-  };
+  } as unknown as ParcelFormValues;
 }
 
-/** Parses a positive database id from a route param or hidden form field. */
-export function parseParcelId(value: unknown): number | null {
+export function parseParcelId(value: string): number | null {
   return parsePositiveId(value);
 }
 
+export function isKnownDestination(value: string): boolean {
+  return (PARCEL_DESTINATIONS as readonly string[]).includes(value);
+}
