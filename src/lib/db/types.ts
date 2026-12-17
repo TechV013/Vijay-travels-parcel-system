@@ -12,12 +12,11 @@ export type PaymentStatus = "paid" | "pending";
 export type PaymentMode = "cash" | "upi";
 
 export type ExpenseCategory =
-  | "fuel"
-  | "driver_advance"
-  | "maintenance"
-  | "toll_parking"
-  | "loading_unloading"
-  | "office"
+  | "breakfast"
+  | "lunch"
+  | "dinner"
+  | "tea"
+  | "auto"
   | "other";
 
 export type ProfileRow = {

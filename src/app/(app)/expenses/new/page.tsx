@@ -24,7 +24,7 @@ export default async function NewExpensePage() {
         mode="create"
         defaults={{
           expense_date: todayInIndia(),
-          category: "fuel",
+          category: "breakfast",
           custom_name: "",
           description: "",
           amount: "",

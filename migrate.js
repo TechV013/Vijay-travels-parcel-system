@@ -127,7 +127,7 @@ async function migrate() {
         updated_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        CONSTRAINT expenses_category_allowed CHECK (category IN ('fuel','driver_advance','maintenance','toll_parking','loading_unloading','office','other')),
+        CONSTRAINT expenses_category_allowed CHECK (category IN ('breakfast','lunch','dinner','tea','auto','other')),
         CONSTRAINT expenses_description_length CHECK (char_length(btrim(description)) BETWEEN 2 AND 200),
         CONSTRAINT expenses_amount_positive CHECK (amount > 0),
         CONSTRAINT expenses_notes_length CHECK (notes IS NULL OR char_length(notes) <= 500)

@@ -70,8 +70,8 @@ search would want a trigram index.
 
 ## What Phase 4 adds
 
-- An `expenses` table with seven fixed categories: fuel, driver advance,
-  maintenance, toll & parking, loading & unloading, office, and other.
+- An `expenses` table with six fixed categories: breakfast, lunch, dinner, tea,
+  auto, and other (where the other category accepts a custom typed name).
 - **New expense** (`/expenses/new`) with a Server Action and Zod validation for
   expense date, category, description, amount (INR, greater than zero), and
   optional notes.

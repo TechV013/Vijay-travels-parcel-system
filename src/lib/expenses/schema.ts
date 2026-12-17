@@ -5,22 +5,20 @@ import { parsePositiveId } from "@/lib/id";
 import type { ExpenseCategory } from "@/lib/db/types";
 
 export const EXPENSE_CATEGORIES = [
-  "fuel",
-  "driver_advance",
-  "maintenance",
-  "toll_parking",
-  "loading_unloading",
-  "office",
+  "breakfast",
+  "lunch",
+  "dinner",
+  "tea",
+  "auto",
   "other",
 ] as const satisfies readonly ExpenseCategory[];
 
 export const expenseCategoryLabels: Record<ExpenseCategory, string> = {
-  fuel: "Fuel",
-  driver_advance: "Driver advance",
-  maintenance: "Maintenance",
-  toll_parking: "Toll & parking",
-  loading_unloading: "Loading & unloading",
-  office: "Office",
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  tea: "Tea",
+  auto: "Auto",
   other: "Other",
 };
 
@@ -36,9 +34,12 @@ export const expenseFormSchema = z
     category: z.enum(EXPENSE_CATEGORIES, {
       error: "Choose an expense category.",
     }),
-    custom_name: z.preprocess(trimText, z.string().max(CUSTOM_NAME_MAX, {
-      error: "Keep the expense name to 60 characters or fewer.",
-    })),
+    custom_name: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : ""),
+      z.string().max(CUSTOM_NAME_MAX, {
+        error: "Keep the expense name to 60 characters or fewer.",
+      }),
+    ),
     description: z.preprocess(
       trimText,
       z

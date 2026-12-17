@@ -278,12 +278,11 @@ CREATE TABLE IF NOT EXISTS expenses (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT expenses_category_allowed CHECK (
     category IN (
-      'fuel',
-      'driver_advance',
-      'maintenance',
-      'toll_parking',
-      'loading_unloading',
-      'office',
+      'breakfast',
+      'lunch',
+      'dinner',
+      'tea',
+      'auto',
       'other'
     )
   ),
@@ -759,12 +758,11 @@ CREATE TABLE IF NOT EXISTS expenses (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT expenses_category_allowed CHECK (
     category IN (
-      'fuel',
-      'driver_advance',
-      'maintenance',
-      'toll_parking',
-      'loading_unloading',
-      'office',
+      'breakfast',
+      'lunch',
+      'dinner',
+      'tea',
+      'auto',
       'other'
     )
   ),
