@@ -82,6 +82,7 @@ export default async function EditParcelPage({
           sender_phone: parcel.sender_phone,
           origin: parcel.origin || "Agra",
           destination: parcel.destination,
+          delivery_place: parcel.delivery_place ?? "",
           goods_description: parcel.goods_description,
           collection_amount: parcel.collection_amount.toFixed(2),
           payment_status: parcel.payment_status,

@@ -29,6 +29,7 @@ export default async function NewParcelPage() {
           sender_phone: "",
           origin: PARCEL_ORIGIN,
           destination: "",
+          delivery_place: "",
           goods_description: "",
           collection_amount: "",
           payment_status: "pending",

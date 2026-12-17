@@ -208,6 +208,7 @@ export default async function ParcelPage({
 
               <dl className="mt-5 space-y-4">
                 <DetailRow label="Goods">{parcel.goods_description}</DetailRow>
+                <DetailRow label="To (delivery place)">{parcel.delivery_place || "?"}</DetailRow>
                 <DetailRow label="Booking date">
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarDays className="size-3.5 text-slate-400" aria-hidden />

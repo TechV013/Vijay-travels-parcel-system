@@ -43,6 +43,7 @@ export type ParcelFormDefaults = {
   sender_phone: string;
   origin: string;
   destination: string;
+  delivery_place: string;
   goods_description: string;
   collection_amount: string;
   payment_status: PaymentStatus;

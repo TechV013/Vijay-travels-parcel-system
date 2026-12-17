@@ -38,6 +38,7 @@ export type ParcelRow = {
   sender_phone: string;
   origin: string;
   destination: string;
+  delivery_place: string | null;
   goods_description: string;
   collection_amount: number;
   payment_status: PaymentStatus;

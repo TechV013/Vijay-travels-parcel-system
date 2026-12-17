@@ -82,6 +82,14 @@ export const parcelFormSchema = z.object({
       .min(2, { error: "Choose a destination." })
       .max(120, { error: "Destination is too long." }),
   ),
+  delivery_place: z.preprocess(
+    trimText,
+    z
+      .string()
+      .max(120, { error: "Delivery place must be 120 characters or fewer." })
+      .optional()
+      .transform((value) => value ?? ""),
+  ),
   goods_description: requiredText("the goods description", 200),
   collection_amount: moneyInput("the collection amount"),
   payment_status: z.enum(PAYMENT_STATUSES, {
@@ -102,6 +110,7 @@ export function readParcelForm(formData: FormData): ParcelFormValues {
     sender_phone: formData.get("sender_phone"),
     origin: formData.get("origin"),
     destination: formData.get("destination"),
+    delivery_place: formData.get("delivery_place"),
     goods_description: formData.get("goods_description"),
     collection_amount: formData.get("collection_amount"),
     payment_status: formData.get("payment_status"),
