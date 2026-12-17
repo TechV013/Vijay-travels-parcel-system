@@ -12,6 +12,10 @@ types.setTypeParser(1184, (value) => value); // timestamptz
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 5,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
+  allowExitOnIdle: true,
 });
 
 /** Run any SQL and return the resulting rows. */

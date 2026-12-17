@@ -88,10 +88,7 @@ export async function logoutAction(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
-  if (token) {
-    await deleteSession(token);
-  }
-
+  // Clear cookie first so logout is immediate even if DB is slow/unreachable.
   cookieStore.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -99,6 +96,14 @@ export async function logoutAction(): Promise<void> {
     maxAge: 0,
     path: "/",
   });
+
+  if (token) {
+    // Best-effort cleanup; don't block logout. Expired sessions are also
+    // cleaned during login and expire automatically.
+    void deleteSession(token).catch((error) => {
+      console.error("Unable to delete session during logout.", error);
+    });
+  }
 
   redirect("/login");
 }

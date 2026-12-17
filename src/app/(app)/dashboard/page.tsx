@@ -49,7 +49,9 @@ export default async function DashboardPage({
     const parcelWhere = activeDate
       ? "WHERE archived_at IS NULL AND booking_date = $1"
       : "WHERE archived_at IS NULL";
-    const expenseWhere = activeDate ? "WHERE expense_date = $1" : "";
+    const expenseWhere = activeDate
+      ? "WHERE archived_at IS NULL AND expense_date = $1"
+      : "WHERE archived_at IS NULL";
     const params = activeDate ? [activeDate] : [];
 
     [parcelAgg, expenseAgg, routeRows, modeRows] = await Promise.all([
