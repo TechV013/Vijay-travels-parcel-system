@@ -114,6 +114,7 @@ export function readParcelForm(formData: FormData): ParcelFormValues {
     goods_description: formData.get("goods_description"),
     collection_amount: formData.get("collection_amount"),
     payment_status: formData.get("payment_status"),
+    payment_mode: formData.get("payment_mode"),
     notes: formData.get("notes"),
   } as unknown as ParcelFormValues;
 }
