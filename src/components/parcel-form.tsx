@@ -31,8 +31,10 @@ import {
 import {
   PARCEL_DESTINATIONS,
   PARCEL_ORIGIN,
+  PAYMENT_MODES,
   PAYMENT_STATUSES,
   parcelRouteLabel,
+  paymentModeLabels,
   paymentStatusLabels,
 } from "@/lib/parcels/schema";
 import type { PaymentStatus } from "@/lib/db/types";
@@ -249,6 +251,16 @@ export function ParcelForm({
             />
           </div>
 
+          <Field
+            id="delivery_place"
+            name="delivery_place"
+            label="To (delivery place / in-between)"
+            defaultValue={defaults.delivery_place}
+            placeholder="Where to deliver (between route)"
+            error={state?.fieldErrors.delivery_place}
+            className="md:col-span-2"
+          />
+
           <div className="space-y-2 md:col-span-2">
             <label htmlFor="goods_description" className={labelClass}>
               Goods description <RequiredMark />
@@ -333,6 +345,40 @@ export function ParcelForm({
               id="payment_status-error"
               message={state?.fieldErrors.payment_status}
             />
+          </div>
+
+          <div className="space-y-2 md:col-span-2">
+            <p className={labelClass}>
+              Payment mode <RequiredMark />
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment mode">
+              {PAYMENT_MODES.map((mode) => (
+                <label
+                  key={mode}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 shadow-sm transition",
+                    "border-slate-300 bg-white hover:border-navy-400 hover:bg-slate-50 has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50 has-[:checked]:ring-1 has-[:checked]:ring-navy-700",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="payment_mode"
+                    value={mode}
+                    required
+                    defaultChecked={defaults.payment_mode === mode}
+                    className="size-4 border-slate-300 text-navy-800 focus:ring-navy-600"
+                    aria-describedby={
+                      state?.fieldErrors.payment_mode ? "payment_mode-error" : undefined
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900">{paymentModeLabels[mode]}</span>
+                    <span className="block text-xs text-slate-500">{mode === "cash" ? "Cash received at counter" : "UPI / online payment received"}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <FieldError id="payment_mode-error" message={state?.fieldErrors.payment_mode} />
           </div>
         </div>
 
