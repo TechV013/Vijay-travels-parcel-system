@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { ArchiveControls } from "@/components/archive-controls";
-import { ParcelDeleteControl } from "@/components/parcel-delete-control";
+import { DeleteRecordControl } from "@/components/delete-record-control";
 import { PageHeader } from "@/components/page-header";
 import {
   ArchivedBadge,
@@ -336,7 +336,7 @@ export default async function ParcelPage({
                 archiveAction={archiveParcelAction}
                 restoreAction={restoreParcelAction}
               />
-              <ParcelDeleteControl id={parcel.id} action={deleteParcelAction} />
+              <DeleteRecordControl id={parcel.id} noun="parcel" action={deleteParcelAction} />
             </>
           ) : null}
 

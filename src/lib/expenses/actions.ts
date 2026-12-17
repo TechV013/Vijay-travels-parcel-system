@@ -183,6 +183,31 @@ export async function restoreExpenseAction(
   return setExpenseArchived(formData, false);
 }
 
+export async function deleteExpenseAction(
+  _previousState: ExpenseActionState,
+  formData: FormData,
+): Promise<ExpenseActionState> {
+  const profile = await requireAdmin();
+  const expenseId = parseExpenseId(formData.get("id"));
+
+  if (!expenseId) {
+    return { error: "This expense could not be found." };
+  }
+
+  try {
+    await withActor(profile.id, (run) =>
+      run(`DELETE FROM public.expenses WHERE id = $1`, [expenseId]),
+    );
+  } catch (error) {
+    console.error("Unable to delete the expense.", errorMessage(error));
+    return { error: "The expense could not be deleted. Please try again." };
+  }
+
+  revalidatePath("/expenses");
+  revalidatePath("/dashboard");
+  redirect("/expenses?deleted=1");
+}
+
 /**
  * Single place for archive state changes. `requireAdmin` runs here, not only
  * in the UI, and the database trigger enforces the same rule again.

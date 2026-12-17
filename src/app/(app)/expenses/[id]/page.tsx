@@ -12,12 +12,14 @@ import {
 } from "lucide-react";
 
 import { ArchiveControls } from "@/components/archive-controls";
+import { DeleteRecordControl } from "@/components/delete-record-control";
 import { ExpenseCategoryBadge } from "@/components/expense-category-badge";
 import { PageHeader } from "@/components/page-header";
 import { ArchivedBadge } from "@/components/status-badges";
 import { requireProfile } from "@/lib/auth/dal";
 import {
   archiveExpenseAction,
+  deleteExpenseAction,
   restoreExpenseAction,
 } from "@/lib/expenses/actions";
 import {
@@ -310,13 +312,16 @@ export default async function ExpensePage({
           </section>
 
           {isAdmin ? (
-            <ArchiveControls
-              id={expense.id}
-              isArchived={isArchived}
-              noun="expense"
-              archiveAction={archiveExpenseAction}
-              restoreAction={restoreExpenseAction}
-            />
+            <>
+              <ArchiveControls
+                id={expense.id}
+                isArchived={isArchived}
+                noun="expense"
+                archiveAction={archiveExpenseAction}
+                restoreAction={restoreExpenseAction}
+              />
+              <DeleteRecordControl id={expense.id} noun="expense" action={deleteExpenseAction} />
+            </>
           ) : null}
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
